@@ -91,5 +91,20 @@ a.sc,.sca{cursor:pointer}.sca{display:block;color:inherit;text-decoration:none}.
 @media (max-width:420px){.lang{padding:0 8px}.lang>summary{padding:5px 9px}.me{padding:0 8px}}
 .top>*{flex-shrink:0}.logo{white-space:nowrap}
 .login{position:relative}.login-lang{position:absolute;top:12px;right:16px;z-index:10}.login-lang .lang{padding:0;border-left:0}
+/* Tap targets: the visible look stays the same; the extra reach is an invisible ::after (or padding on the field). */
+.skip-link{min-height:40px}
+.av{position:relative}.av::after{content:"";position:absolute;inset:-8px}
+.lang>summary{position:relative}.lang>summary::after{content:"";position:absolute;inset:-7px -6px}
+@media (max-width:760px){.lang-menu a{padding-top:10px;padding-bottom:10px}}
+.srch input{padding-top:11px;padding-bottom:11px}
+.ol{position:relative}.ol::after{content:"";position:absolute;inset:-13px -11px}
+.seg a,.seg button{position:relative;z-index:1}.seg a::after,.seg button::after{content:"";position:absolute;inset:-7px 0}
+@media (max-width:760px){.seg a,.seg button{min-width:40px}}
+.sw{position:relative}.sw::after{content:"";position:absolute;inset:-4px 0}
+.hbg{display:inline-flex;align-items:center;min-height:32px}
+@media (max-width:760px){.hbg{min-height:40px}}
+.logs select{min-height:32px}
+@media (max-width:760px){.logs select{min-height:40px}}
+select:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 `;
