@@ -5,13 +5,47 @@ import { makeSession } from '../src/session.js';
 const PORT = Number(process.env.PORT) || 8815;
 const sites = new Map([['flisk.sh', 'odykyi'], ['chat.flisk.si', 'odykyi'], ['fleet.flisk.si', 'odykyi'], ['inference.flisk.si', 'odykyi']]);
 const points = [];
+const tokens = [];
+const clickRows = [];
+// Counts rows by the given columns, the way GROUP BY does: one object per distinct key with its n.
+const countBy = (rows, cols) => [...rows.reduce((m, r) => {
+  const key = JSON.stringify(cols.map((c) => r[c]));
+  const hit = m.get(key) || Object.assign(Object.fromEntries(cols.map((c) => [c, r[c]])), { n: 0 });
+  return m.set(key, Object.assign(hit, { n: hit.n + 1 }));
+}, new Map()).values()];
 const env = {
   PUBLIC_ORIGIN: `http://localhost:${PORT}`, ALLOWED_LOGINS: 'odykyi', SESSION_SECRET: 'dev', HASH_SECRET: 'dev', CF_ACCOUNT_ID: 'x', CF_API_TOKEN: 'x', DAILY_CAP: '1000',
   EVENTS: { writeDataPoint: (p) => { points.push(p); console.log('point', JSON.stringify(p)); } },
   DB: { prepare(sql) { let a = []; const q = { bind: (...x) => { a = x; return q; },
-    all: async () => ({ results: [...sites.keys()].map((domain) => ({ domain })) }),
-    first: async () => (sites.has(a[0]) ? { owner: sites.get(a[0]) } : null),
-    run: async () => { if (/INSERT INTO sites/.test(sql)) sites.set(a[0], a[1]); return {}; } }; return q; } },
+    // Answers by table, so each page gets rows of its own shape (tokens, sites) and empty results for the rest.
+    all: async () => {
+      if (/FROM tokens/.test(sql)) return { results: tokens.filter((t) => t.owner === a[0]).sort((x, y) => y.created - x.created).map(({ hash, label, created }) => ({ hash, label, created })) };
+      if (/FROM sites/.test(sql)) return { results: [...sites].filter(([, owner]) => !/WHERE owner/.test(sql) || owner === a[0]).map(([domain]) => ({ domain })) };
+      // Click map: bind order is site, page, dev, since (src/clicks.js).
+      if (/FROM clicks/.test(sql)) {
+        const rows = clickRows.filter((c) => c.site === a[0] && c.page === a[1] && c.dev === a[2] && c.day >= a[3]);
+        if (/GROUP BY target/.test(sql)) return { results: countBy(rows, ['target', 'kind']).sort((x, y) => y.n - x.n) };
+        if (/GROUP BY cx/.test(sql)) return { results: countBy(rows.map((c) => ({ cx: Math.floor(c.x / 5), cy: Math.floor(c.y / 50) })), ['cx', 'cy']) };
+        return { results: [{ n: rows.length, dead: rows.filter((c) => c.kind === 'dead').length }] };
+      }
+      return { results: [] };
+    },
+    first: async () => {
+      if (/FROM tokens/.test(sql)) { const t = tokens.find((x) => x.hash === a[0]); return t ? { owner: t.owner } : null; }
+      if (/FROM sites/.test(sql)) return sites.has(a[0]) ? { owner: sites.get(a[0]) } : null;
+      return null;
+    },
+    run: async () => {
+      // meta.changes tells addSite whether the row was new (created: true) or already there.
+      let changes = 0;
+      if (/INSERT INTO sites/.test(sql) && !sites.has(a[0])) { sites.set(a[0], a[1]); changes = 1; }
+      if (/INSERT INTO tokens/.test(sql)) tokens.push({ hash: a[0], owner: a[1], label: a[2], created: a[3] });
+      if (/DELETE FROM tokens/.test(sql)) tokens.splice(0, tokens.length, ...tokens.filter((t) => !(t.owner === a[0] && t.hash.slice(0, 12) === a[1])));
+      if (/INSERT INTO clicks/.test(sql)) clickRows.push({ site: a[0], day: a[1], page: a[2], dev: a[3], x: a[4], y: a[5], kind: a[6], target: a[7] });
+      return { meta: { changes } };
+    } }; return q; },
+    // D1 batch() runs the statements together. Without it recordClicks threw and the beacon dropped the clicks silently.
+    batch: (stmts) => Promise.all(stmts.map((s) => s.run())) },
 };
 
 // Synthetic Analytics Engine answers, so the pages have something to draw.
