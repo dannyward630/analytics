@@ -39,6 +39,10 @@ test('the site title link and the heatmap checkbox label reach their hit areas',
   expect(CSS).toMatch(/@media \(max-width:760px\)\{\.hbg\{min-height:40px\}\}/);
 });
 
+test('the heatmap checkbox label reaches 44px in both dimensions with a coarse pointer', () => {
+  expect(CSS).toMatch(/@media \(pointer:coarse\)\{\s*#heat \.exp\{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px\}\s*\.hbg\{min-width:44px;min-height:44px\}\s*\}/);
+});
+
 test('the heatmap page select is 32px tall on desktop and 40px on touch widths', () => {
   expect(CSS).toMatch(/\.logs select\{min-height:32px\}/);
   expect(CSS).toMatch(/@media \(max-width:760px\)\{\.logs select\{min-height:40px\}\}/);
